@@ -13,7 +13,7 @@ st.set_page_config(
 # --- NCBI ENTREZ SETUP ---
 Entrez.email = "disease.dna.explorer@example.com"
 
-# --- DISEASE DATABASE (100+ Global & Nepal Prevalent Diseases) ---
+# --- DISEASE DATABASE (105 Global & Nepal Prevalent Diseases) ---
 # Format: (Name, Category, Region, Pathogen/Gene, Cause, Symptoms, Effects)
 RAW_DISEASES = [
     # --- NEPAL HIGH-PRIORITY & VECTOR-BORNE ---
@@ -55,3 +55,4 @@ RAW_DISEASES = [
     ("Influenza B", "Viral / Airborne", "Global", "Influenza B Neuraminidase (NA)", "Respiratory droplets from infected humans.", "Fever, chills, muscle aches, fatigue, cough.", "Respiratory complications in elderly and children."),
     ("Avian Influenza (H5N1)", "Viral / Zoonotic", "Global", "H5N1 HA cleavage site", "Direct contact with infected poultry or contaminated environments.", "High fever, cough, shortness of breath, conjunctivitis.", "Severe pneumonia, multi-organ dysfunction, high fatality."),
     ("Measles", "Viral / Airborne", "Nepal & Global", "Measles virus N (nucleoprotein) gene", "Highly contagious airborne morbillivirus.", "High fever, cough, runny nose, red eyes, Koplik spots, full-body rash.", "Pneumonia, encephalitis, subacute sclerosing panencephalitis."),
+]
