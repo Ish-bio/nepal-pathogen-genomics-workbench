@@ -2,8 +2,10 @@ import io
 import streamlit as st
 import pandas as pd
 from Bio import Entrez, SeqIO
+from Bio.Seq import Seq
+from Bio.Align import PairwiseAligner
 
-st.set_page_config(page_title="Nepal & Global Disease NCBI DNA Explorer", page_icon="🧬", layout="wide")
+st.set_page_config(page_title="Nepal & Global Disease NCBI Genomics Workbench", page_icon="🧬", layout="wide")
 Entrez.email = "nepal.bioinformatics.explorer@example.com"
 
 DISEASE_DB = [
@@ -818,62 +820,198 @@ def analyze_dna(seq_str):
     clean_seq = "".join([b for b in seq_str.upper() if b in "ATGC"])
     length = len(clean_seq)
     if length == 0:
-        return 0, 0.0, {"A": 0, "T": 0, "G": 0, "C": 0}
+        return 0, 0.0, {"A": 0, "T": 0, "G": 0, "C": 0}, "", ""
     counts = {"A": clean_seq.count("A"), "T": clean_seq.count("T"), "G": clean_seq.count("G"), "C": clean_seq.count("C")}
     gc_percent = round(((counts["G"] + counts["C"]) / length) * 100, 2)
-    return length, gc_percent, counts
+    seq_obj = Seq(clean_seq)
+    rev_comp = str(seq_obj.reverse_complement())
+    trimmed_len = length - (length % 3)
+    protein = str(Seq(clean_seq[:trimmed_len]).translate(to_stop=False)) if trimmed_len >= 3 else ""
+    return length, gc_percent, counts, rev_comp, protein
 
-st.title("🧬 Nepal & Global Disease NCBI DNA Explorer")
-st.markdown("Explore clinical profiles, epidemiological context in Nepal, and reference nucleotide sequences powered by **Biopython** and **NCBI Entrez**.")
+def evaluate_primer(primer_seq, template_seq, is_reverse=False):
+    p = "".join([b for b in primer_seq.upper() if b in "ATGC"])
+    if len(p) < 12:
+        return {"valid": False, "msg": "Primer must be at least 12 bp."}
+    gc = round(((p.count("G") + p.count("C")) / len(p)) * 100, 1)
+    tm = round(64.9 + 41 * ((p.count("G") + p.count("C") - 16.4) / len(p)), 1)
+    gc_clamp = p[-1] in "GC"
+    search_target = str(Seq(p).reverse_complement()) if is_reverse else p
+    pos = template_seq.find(search_target)
+    return {
+        "valid": True,
+        "length": len(p),
+        "gc": gc,
+        "tm": tm,
+        "gc_clamp": "Yes" if gc_clamp else "No",
+        "binds": pos != -1,
+        "position": pos
+    }
+
+st.title("🧬 Nepal & Global Pathogen Genomics & Diagnostic Workbench")
+st.markdown(
+    "An interactive computational biology platform integrating **NCBI Entrez** and **Biopython** for "
+    "epidemiological surveillance in Nepal, Central Dogma ORF translation, SNP variant alignment, and in-silico PCR assay design."
+)
 
 df = pd.DataFrame(DISEASE_DB)
 
-st.sidebar.header("Filter & Select Disease")
+st.sidebar.header("🔍 Pathogen & Disease Explorer")
+search_query = st.sidebar.text_input("Search by Disease, Pathogen, Gene, or Nepal District", "")
 categories = ["All Categories"] + sorted(df["category"].unique().tolist())
-selected_category = st.sidebar.selectbox("Disease Category", categories)
+selected_category = st.sidebar.selectbox("Filter by Category", categories)
 
-filtered_df = df if selected_category == "All Categories" else df[df["category"] == selected_category]
-selected_disease_name = st.sidebar.selectbox("Select Disease", filtered_df["name"].tolist())
+filtered_df = df.copy()
+if selected_category != "All Categories":
+    filtered_df = filtered_df[filtered_df["category"] == selected_category]
+if search_query.strip():
+    q = search_query.strip().lower()
+    filtered_df = filtered_df[
+        filtered_df["name"].str.lower().str.contains(q) |
+        filtered_df["pathogen"].str.lower().str.contains(q) |
+        filtered_df["gene_target"].str.lower().str.contains(q) |
+        filtered_df["nepal_context"].str.lower().str.contains(q)
+    ]
+
+if filtered_df.empty:
+    st.warning("No matching diseases found. Resetting filter to show all records.")
+    filtered_df = df
+
+selected_disease_name = st.sidebar.selectbox("Select Target Record", filtered_df["name"].tolist())
 selected_disease = next(item for item in DISEASE_DB if item["name"] == selected_disease_name)
 
-col1, col2 = st.columns(2)
+st.sidebar.divider()
+st.sidebar.metric("Database Coverage", f"{len(DISEASE_DB)} Pathogens / Variants")
+st.sidebar.caption("Designed for computational genomics education & public health surveillance.")
 
-with col1:
-    st.subheader(f"📋 Clinical & Epidemiological Profile: {selected_disease['name']}")
-    st.info(f"**Nepal Public Health Context:** {selected_disease['nepal_context']}")
-    st.markdown(f"**Category:** `{selected_disease['category']}`")
-    st.markdown(f"**Causative Pathogen / Mutation:** {selected_disease['pathogen']}")
-    st.markdown(f"**Diagnostic / Target Gene:** `{selected_disease['gene_target']}`")
-    st.markdown(f"**Causes & Transmission:** {selected_disease['causes']}")
-    st.markdown(f"**Key Symptoms:** {selected_disease['symptoms']}")
-    st.markdown(f"**Pathological Effects:** {selected_disease['effects']}")
-    st.markdown(f"**Prevention & Control:** {selected_disease['prevention']}")
+with st.spinner("Retrieving genomic record from NCBI Entrez..."):
+    seq_data, seq_desc, source_label = fetch_ncbi_sequence(selected_disease["accession"], selected_disease["fallback_seq"])
 
-with col2:
-    st.subheader("🧪 Nucleotide Sequence & Biopython Metrics")
-    with st.spinner("Fetching nucleotide record from NCBI..."):
-        seq_data, seq_desc, source_label = fetch_ncbi_sequence(selected_disease["accession"], selected_disease["fallback_seq"])
+seq_len, gc_content, base_counts, rev_comp_seq, protein_seq = analyze_dna(seq_data)
 
-    seq_len, gc_content, base_counts = analyze_dna(seq_data)
+tab1, tab2, tab3, tab4 = st.tabs([
+    "📋 Clinical & Nepal Epidemiology",
+    "🧬 Sequence & ORF Protein Translator",
+    "🔬 SNP Variant Aligner",
+    "🧪 In-Silico PCR Primer Designer"
+])
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Accession ID", selected_disease["accession"])
-    m2.metric("Sample Length", f"{seq_len} bp")
-    m3.metric("GC Content", f"{gc_content}%")
-    st.caption(f"Source: **{source_label}** | Record: *{seq_desc}*")
+with tab1:
+    c1, c2 = st.columns([1.2, 1])
+    with c1:
+        st.subheader(f"{selected_disease['name']}")
+        st.info(f"**Nepal Public Health & Regional Context:** {selected_disease['nepal_context']}")
+        st.markdown(f"**Category:** `{selected_disease['category']}`")
+        st.markdown(f"**Causative Pathogen / Variant:** {selected_disease['pathogen']}")
+        st.markdown(f"**Diagnostic / Target Locus:** `{selected_disease['gene_target']}` ({selected_disease['accession']})")
+        st.markdown(f"**Etiology & Transmission:** {selected_disease['causes']}")
+        st.markdown(f"**Clinical Presentation:** {selected_disease['symptoms']}")
+        st.markdown(f"**Pathophysiology & Complications:** {selected_disease['effects']}")
+        st.markdown(f"**Public Health Prevention & Control:** {selected_disease['prevention']}")
+    with c2:
+        st.subheader("📊 Nucleotide Composition")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("NCBI Accession", selected_disease["accession"])
+        m2.metric("Analyzed Length", f"{seq_len} bp")
+        m3.metric("GC Content", f"{gc_content}%")
+        st.caption(f"Data Source: **{source_label}** | *{seq_desc}*")
+        counts_df = pd.DataFrame({
+            "Base": ["Adenine (A)", "Thymine (T)", "Guanine (G)", "Cytosine (C)"],
+            "Count": [base_counts["A"], base_counts["T"], base_counts["G"], base_counts["C"]]
+        })
+        st.bar_chart(counts_df.set_index("Base"))
 
-    counts_df = pd.DataFrame({
-        "Base": ["Adenine (A)", "Thymine (T)", "Guanine (G)", "Cytosine (C)"],
-        "Count": [base_counts["A"], base_counts["T"], base_counts["G"], base_counts["C"]]
-    })
-    st.bar_chart(counts_df.set_index("Base"))
-
+with tab2:
+    st.subheader("Central Dogma: DNA -> Reverse Complement -> Amino Acid Translation")
+    st.markdown("Translates the coding frame (`5' -> 3'`) using Biopython (`Bio.Seq.translate`) to inspect conserved protein domains and stop codons (`*`).")
     fasta_formatted = f">{selected_disease['accession']} | {selected_disease['name']} | {selected_disease['gene_target']}\n{seq_data}"
-    st.text_area("FASTA Sequence Preview", fasta_formatted, height=180)
+    st.text_area("5' -> 3' Sense Strand (FASTA)", fasta_formatted, height=130)
+    st.text_area("3' -> 5' Reverse Complement Strand", rev_comp_seq, height=100)
+    st.text_area("Translated Polypeptide Sequence (Single-Letter Amino Acid Code)", protein_seq, height=110)
 
-    safe_filename = f"{selected_disease['accession']}_{selected_disease['name'].replace(' ', '_')}.fasta"
-    st.download_button(label="⬇️ Download FASTA File", data=fasta_formatted, file_name=safe_filename, mime="text/plain")
+    col_dl1, col_dl2 = st.columns(2)
+    with col_dl1:
+        safe_filename = f"{selected_disease['accession']}_{selected_disease['name'].replace(' ', '_')}.fasta"
+        st.download_button("⬇️ Download DNA FASTA", data=fasta_formatted, file_name=safe_filename, mime="text/plain")
+    with col_dl2:
+        prot_fasta = f">{selected_disease['accession']}_PROTEIN | {selected_disease['name']}\n{protein_seq}"
+        st.download_button("⬇️ Download Protein FASTA", data=prot_fasta, file_name=f"{selected_disease['accession']}_protein.fasta", mime="text/plain")
+
+with tab3:
+    st.subheader("Pairwise Sequence Alignment & Mutation (SNP) Detector")
+    st.markdown(
+        "Paste a patient isolate or field-sequenced DNA fragment below to align it against the **NCBI reference sequence** "
+        "using Biopython's Needleman-Wunsch/Smith-Waterman `PairwiseAligner`."
+    )
+    default_sample = seq_data[:90]
+    if len(default_sample) > 20:
+        mutated_base = "G" if default_sample[15] != "G" else "A"
+        default_sample = default_sample[:15] + mutated_base + default_sample[16:]
+
+    sample_input = st.text_area("Sample / Isolate Nucleotide Sequence (A, T, G, C)", value=default_sample, height=100)
+    clean_sample = "".join([b for b in sample_input.upper() if b in "ATGC"])
+
+    if len(clean_sample) >= 10:
+        aligner = PairwiseAligner()
+        aligner.mode = "local"
+        aligner.match_score = 2
+        aligner.mismatch_score = -1
+        aligner.open_gap_score = -2
+        aligner.extend_gap_score = -0.5
+
+        alignments = aligner.align(seq_data, clean_sample)
+        best_aln = alignments[0]
+        aligned_ref, aligned_qry = best_aln[0], best_aln[1]
+        matches = sum(1 for a, b in zip(aligned_ref, aligned_qry) if a == b and a != "-")
+        mismatches = sum(1 for a, b in zip(aligned_ref, aligned_qry) if a != b and a != "-" and b != "-")
+        identity = round((matches / len(aligned_ref)) * 100, 2) if len(aligned_ref) > 0 else 0.0
+
+        a1, a2, a3 = st.columns(3)
+        a1.metric("Alignment Score", f"{best_aln.score:.1f}")
+        a2.metric("Sequence Identity", f"{identity}%")
+        a3.metric("Detected Point Mismatches (SNPs)", mismatches)
+
+        st.code(str(best_aln), language="text")
+    else:
+        st.info("Enter at least 10 valid DNA bases (A, T, G, C) to run pairwise alignment.")
+
+with tab4:
+    st.subheader("Diagnostic PCR Primer Evaluator")
+    st.markdown(
+        "Design and validate forward and reverse PCR primers against the selected target gene for low-cost molecular diagnostics."
+    )
+    default_fwd = seq_data[:20] if len(seq_data) >= 60 else "ATGGATAGTGGTTGCGTTGT"
+    default_rev = str(Seq(seq_data[40:60]).reverse_complement()) if len(seq_data) >= 60 else "CCACTGCCACATTTCAGTTC"
+
+    p_col1, p_col2 = st.columns(2)
+    with p_col1:
+        fwd_primer = st.text_input("Forward Primer (5' -> 3')", value=default_fwd)
+    with p_col2:
+        rev_primer = st.text_input("Reverse Primer (5' -> 3')", value=default_rev)
+
+    fwd_res = evaluate_primer(fwd_primer, seq_data, is_reverse=False)
+    rev_res = evaluate_primer(rev_primer, seq_data, is_reverse=True)
+
+    if fwd_res["valid"] and rev_res["valid"]:
+        r1, r2 = st.columns(2)
+        with r1:
+            st.markdown("**Forward Primer Metrics**")
+            st.write(f"- Length: `{fwd_res['length']} bp` | GC%: `{fwd_res['gc']}%` | Tm: `{fwd_res['tm']} °C` | 3' GC Clamp: `{fwd_res['gc_clamp']}`")
+            st.write(f"- Target Binding: `{'Exact Match at index ' + str(fwd_res['position']) if fwd_res['binds'] else 'No exact match in reference'}`")
+        with r2:
+            st.markdown("**Reverse Primer Metrics**")
+            st.write(f"- Length: `{rev_res['length']} bp` | GC%: `{rev_res['gc']}%` | Tm: `{rev_res['tm']} °C` | 3' GC Clamp: `{rev_res['gc_clamp']}`")
+            st.write(f"- Target Binding: `{'Exact Match at index ' + str(rev_res['position']) if rev_res['binds'] else 'No exact match in reference'}`")
+
+        if fwd_res["binds"] and rev_res["binds"] and rev_res["position"] > fwd_res["position"]:
+            amplicon_size = (rev_res["position"] + rev_res["length"]) - fwd_res["position"]
+            tm_diff = round(abs(fwd_res["tm"] - rev_res["tm"]), 1)
+            st.success(f"✅ Valid PCR Amplicon Predicted: **{amplicon_size} bp** | Primer ΔTm: **{tm_diff} °C**")
+        else:
+            st.warning("⚠️ Primers do not form a valid forward-reverse amplicon on this reference segment. Adjust sequences to bind within the target window.")
+    else:
+        st.info("Enter both Forward and Reverse primers (minimum 12 bp each) to calculate Tm and amplicon size.")
 
 st.divider()
-st.subheader("📊 Disease Reference Database Overview")
+st.subheader("📊 Complete Epidemiological & Genomic Reference Table")
 st.dataframe(df[["name", "category", "pathogen", "gene_target", "accession", "nepal_context"]], use_container_width=True, hide_index=True)
