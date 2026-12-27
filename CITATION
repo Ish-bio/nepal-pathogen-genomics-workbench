@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this bioinformatics workbench in academic research, teaching, or diagnostic assay design, please cite it as below."
+title: "Nepal & Global Pathogen Genomics & Diagnostic Workbench"
+version: 1.0.0
+date-released: 2026-12-27
+abstract: "An open-source Streamlit and Biopython web application integrating live NCBI Entrez genomic retrieval, Central Dogma ORF protein translation, pairwise SNP variant alignment, and in-silico PCR primer validation across 61 Nepal-endemic and global diseases."
+keywords:
+  - bioinformatics
+  - computational-biology
+  - ncbi-entrez
+  - biopython
+  - nepal-public-health
+  - pcr-primer-design
+  - genomic-surveillance
+license: MIT
+authors:
+  - family-names: "Sah"
+    given-names: "Rajesh"
+    affiliation: "Independent Student Researcher, Koshi Province, Nepal"
