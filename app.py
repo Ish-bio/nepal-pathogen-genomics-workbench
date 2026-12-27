@@ -1015,3 +1015,18 @@ with tab4:
 st.divider()
 st.subheader("📊 Complete Epidemiological & Genomic Reference Table")
 st.dataframe(df[["name", "category", "pathogen", "gene_target", "accession", "nepal_context"]], use_container_width=True, hide_index=True)
+
+
+
+st.markdown(
+    f"""
+    <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 2rem; padding: 10px 0;">
+        <span style="color: #555555; font-size: 16px; margin-right: 10px; font-family: sans-serif;">
+            Created by "Rajesh Sah"
+        </span>
+        <img src="https://github.com" alt="Creator Avatar" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover;">
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
