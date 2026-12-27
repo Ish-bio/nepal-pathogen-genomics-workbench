@@ -123,4 +123,4 @@ DISEASE_DB = [
         "pathogen": "Plasmodium vivax / Plasmodium falciparum",
         "gene_target": "18S rRNA / pfmdr1 Gene",
         "accession": "NC_004326.2"
-    }
+    }]
