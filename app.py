@@ -1,93 +1,131 @@
-	import streamlit as st
+import streamlit as st
 from Bio import Entrez, SeqIO
-from Bio.SeqUtils import gc_fraction, MeltingTemp as mt
+from io import StringIO
+import pandas as pd
 
-st.set_page_config(page_title="Universal Disease DNA Explorer", page_icon="🧬")
-st.title("🧬 Universal Disease & Pathogen DNA Explorer")
-st.caption("Live NCBI GenBank lookup, protein translation & PCR primer designer for students worldwide")
+# --- 1. PAGE SETUP ---
+st.set_page_config(page_title="Nepal Disease DNA Explorer", page_icon="🧬", layout="wide")
+st.title("🧬 Nepal Disease DNA Explorer")
+st.markdown("Fetch, inspect, and analyze real genomic sequences from **NCBI GenBank** for prevalent diseases in Nepal.")
 
-Entrez.email = "student.bio.explorer@gmail.com"
+# --- 2. SIDEBAR: NCBI CREDENTIALS & DISEASE SELECTION ---
+st.sidebar.header("1. NCBI Configuration")
+user_email = st.sidebar.text_input("Your Email (Required by NCBI)", value="researcher@example.com")
+Entrez.email = user_email
 
-mode = st.radio("Choose Mode:", ["🌍 Live Global Disease / Gene Search (All Diseases)", "🇳🇵 Quick Nepal Rural Health Panel"])
+NEPAL_DISEASES = {
+    "Dengue Fever (DENV-1/2/3/4)": '"Dengue virus"[Organism] AND (polyprotein[Title] OR envelope[Title]) AND 1000:12000[SLEN]',
+    "Tuberculosis (Mycobacterium tuberculosis)": '"Mycobacterium tuberculosis"[Organism] AND (rpoB[Gene] OR katG[Gene] OR inhA[Gene]) AND 500:5000[SLEN]',
+    "Typhoid / Enteric Fever (Salmonella Typhi)": '"Salmonella enterica subsp. enterica serovar Typhi"[Organism] AND (fliC[Gene] OR viaB[Gene]) AND 500:5000[SLEN]',
+    "Cholera (Vibrio cholerae O1/O139)": '"Vibrio cholerae"[Organism] AND (ctxA[Gene] OR ctxB[Gene] OR tcpA[Gene]) AND 300:3000[SLEN]',
+    "Malaria (Plasmodium vivax & falciparum)": '("Plasmodium vivax"[Organism] OR "Plasmodium falciparum"[Organism]) AND (msp1[Gene] OR circumsporozoite[Title]) AND 500:5000[SLEN]',
+    "Kala-azar / Visceral Leishmaniasis (Leishmania donovani)": '"Leishmania donovani"[Organism] AND (kDNA[Title] OR gp63[Gene] OR rK39[Title]) AND 300:4000[SLEN]',
+    "Japanese Encephalitis (JEV)": '"Japanese encephalitis virus"[Organism] AND (polyprotein[Title] OR envelope[Title]) AND 1000:12000[SLEN]',
+    "Scrub Typhus (Orientia tsutsugamushi)": '"Orientia tsutsugamushi"[Organism] AND (56-kDa[Title] OR groEL[Gene]) AND 300:3000[SLEN]',
+    "Leptospirosis (Leptospira interrogans)": '"Leptospira interrogans"[Organism] AND (lipL32[Gene] OR secY[Gene]) AND 300:3000[SLEN]',
+    "Hepatitis E (HEV)": '"Hepatitis E virus"[Organism] AND (ORF1[Gene] OR ORF2[Gene]) AND 1000:8000[SLEN]',
+    "Hepatitis B (HBV)": '"Hepatitis B virus"[Organism] AND (S[Gene] OR surface antigen[Title]) AND 500:4000[SLEN]',
+    "Rabies (Rabies lyssavirus)": '"Rabies lyssavirus"[Organism] AND (nucleoprotein[Title] OR glycoprotein[Title]) AND 500:5000[SLEN]',
+    "COVID-19 (SARS-CoV-2)": '"Severe acute respiratory syndrome coronavirus 2"[Organism] AND (spike[Title] OR S[Gene]) AND 3000:4500[SLEN]',
+    "Sickle Cell Disease / Beta-Thalassemia (HBB)": '"Homo sapiens"[Organism] AND HBB[Gene] AND (hemoglobin[Title] OR beta-globin[Title]) AND 500:3000[SLEN]',
+    "G6PD Deficiency (G6PD)": '"Homo sapiens"[Organism] AND G6PD[Gene] AND "complete cds"[Title] AND 1000:6000[SLEN]',
+    "Custom NCBI Search Query": ""
+}
 
-if mode == "🌍 Live Global Disease / Gene Search (All Diseases)":
-    col_a, col_b = st.columns(2)
-    organism = col_a.text_input("Pathogen / Organism Name:", "Plasmodium falciparum")
-    gene = col_b.text_input("Gene or Protein Name (optional):", "kelch13")
-    st.caption("Examples: Mycobacterium tuberculosis + rpoB | Dengue virus + envelope | Homo sapiens + TP53 | Vibrio cholerae + ctxA")
+st.sidebar.header("2. Select Disease")
+selected_disease = st.sidebar.selectbox("Prevalent Diseases in Nepal", list(NEPAL_DISEASES.keys()))
 
-    if st.button("Search Global NCBI Database"):
-        with st.spinner(f"Searching global NCBI GenBank for {organism} {gene}..."):
-            try:
-                query = f"{organism}[Organism] AND {gene}[Gene]" if gene.strip() else f"{organism}[Organism] AND complete genome[Title]"
-                search = Entrez.esearch(db="nucleotide", term=query, retmax=1)
-                ids = Entrez.read(search)["IdList"]
-
-                if not ids and gene.strip():
-                    search = Entrez.esearch(db="nucleotide", term=f"{organism} {gene}", retmax=1)
-                    ids = Entrez.read(search)["IdList"]
-
-                if ids:
-                    fetch = Entrez.efetch(db="nucleotide", id=ids[0], rettype="fasta", retmode="text")
-                    record = SeqIO.read(fetch, "fasta")
-                    dna = record.seq[:3000]
-
-                    st.success(f"✅ Found: {record.description}")
-                    c1, c2, c3 = st.columns(3)
-                    c1.metric("Fetched Length", f"{len(dna)} bp")
-                    c2.metric("GC Content", f"{gc_fraction(dna)*100:.1f}%")
-
-                    if len(dna) >= 250:
-                        fwd = dna[40:60]
-                        rev = dna[220:240].reverse_complement()
-                        c3.metric("Forward Tm", f"{mt.Tm_NN(fwd):.1f} °C")
-                        st.code(f"Forward Primer (5'->3'): {fwd} | GC: {gc_fraction(fwd)*100:.1f}% | Tm: {mt.Tm_NN(fwd):.1f}°C")
-                        st.code(f"Reverse Primer (5'->3'): {rev} | GC: {gc_fraction(rev)*100:.1f}% | Tm: {mt.Tm_NN(rev):.1f}°C")
-
-                    st.text_area("Live DNA Sequence (5' -> 3'):", str(dna), height=110)
-                    protein = dna[:(len(dna)//3)*3].translate(to_stop=True)
-                    st.text_area("Translated Amino Acid (Protein) Sequence:", str(protein), height=80)
-                else:
-                    st.warning("No exact sequence found. Try 'Mycobacterium tuberculosis' + 'rpoB' or leave Gene blank.")
-            except Exception as e:
-                st.error(f"NCBI connection busy—try again in 3 seconds. ({e})")
-
+if selected_disease == "Custom NCBI Search Query":
+    search_query = st.sidebar.text_input("Enter Custom NCBI Query", value='"Dengue virus"[Organism] AND 1000:5000[SLEN]')
 else:
-    quick_db = {
-        "Cholera (Vibrio cholerae - ctxA)": "Spreads via contaminated water; ctxA encodes cholera toxin causing acute watery diarrhea.",
-        "Typhoid (Salmonella Typhi - invA)": "Endemic enteric fever; invA enables bacterial invasion of human intestinal epithelial cells.",
-        "Tuberculosis (Mycobacterium tuberculosis - rpoB)": "Airborne bacterial infection; mutations in rpoB cause rifampicin drug resistance.",
-        "Malaria (Plasmodium falciparum - kelch13)": "Mosquito-borne parasite; kelch13 mutations serve as key markers for artemisinin resistance.",
-        "Dengue (DENV-2 - Envelope E)": "Aedes mosquito-borne virus; Envelope protein mediates host cell binding and entry.",
-        "Kala-azar / Visceral Leishmaniasis (Leishmania donovani)": "NC_018228.1",
-        "Chikungunya (CHIKV)": "NC_004162.2",
-"Rabies (Lyssavirus rabies)": "NC_001542.1",
-"Leptospirosis (Leptospira interrogans)": "NC_005823.1",
-"Hepatitis A (HAV)": "AB279735.1",
-"Hepatitis B (HBV)": "NC_003977.2",
-"Rotavirus Diarrhea (Rotavirus A)": "NC_011502.2",
-"Falciparum Malaria (Plasmodium falciparum)": "NC_036769.1",
-"Dengue Fever Type 1 (DENV-1)": "NC_001477.1",
-"Dengue Fever Type 3 (DENV-3)": "NC_001475.2","Dengue Fever Type 4 (DENV-4)": "NC_002640.1",
-"Influenza A / Seasonal Flu (H1N1)": "NC_026433.1",
-"COVID-19 (SARS-CoV-2)": "NC_045512.2",
-"Hepatitis C (HCV)": "NC_004102.1",
-"Measles (Measles morbillivirus)": "NC_001498.1",
-"Mumps (Mumps orthorubulavirus)": "NC_002200.1",
-"Rubella / German Measles (Rubella virus)": "NC_001545.2",
-"Enterovirus / Hand, Foot, and Mouth Disease (EV-A71)": "NC_001765.1",
-"Shigellosis / Bacillary Dysentery (Shigella flexneri)": "NC_004337.2",
-"Melioidosis (Burkholderia pseudomallei)": "NC_006350.1","Ascariasis / Roundworm (Ascaris lumbricoides)": "NC_016198.1",
-"Hookworm Infection (Ancylostoma duodenale)": "NC_003415.1",
-"Lymphatic Filariasis / Elephantiasis (Wuchereria bancrofti)": "NC_016186.1",
-"Giardiasis / Waterborne Diarrhea (Giardia lamblia)": "NC_001622.1",
-"Amoebic Dysentery (Entamoeba histolytica)": "NC_001427.1",
-"Neurocysticercosis / Pork Tapeworm (Taenia solium)": "NC_004022.1",
-"Scabies / Skin Mite (Sarcoptes scabiei)": "NC_031334.1",
-"Leprosy / Hansen's Disease (Mycobacterium leprae)": "NC_002677.1",
-"Pneumonia / Respiratory Infection (Streptococcus pneumoniae)": "NC_003028.3",
-"Whooping Cough / Pertussis (Bordetella pertussis)": "NC_002929.2",
- }
-    pick = st.selectbox("Select Rural Health Priority Pathogen:", list(quick_db.keys()))
-    st.info(quick_db[pick])
-    st.write("Switch to **Live Global Disease / Gene Search** above and type the organism and gene name shown in parentheses to pull its live DNA!")
+    search_query = NEPAL_DISEASES[selected_disease]
+    st.sidebar.caption(f"**Active Query:** `{search_query}`")
+
+max_results = st.sidebar.slider("Max Sequences to Fetch", min_value=1, max_value=15, value=5)
+
+# --- 3. CACHED NCBI FETCH FUNCTIONS ---
+@st.cache_data(show_spinner=False)
+def search_ncbi(query, retmax):
+    handle = Entrez.esearch(db="nucleotide", term=query, retmax=retmax, sort="relevance")
+    record = Entrez.read(handle)
+    handle.close()
+    return record["IdList"]
+
+@st.cache_data(show_spinner=False)
+def fetch_fasta(id_list):
+    ids = ",".join(id_list)
+    handle = Entrez.efetch(db="nucleotide", id=ids, rettype="fasta", retmode="text")
+    fasta_data = handle.read()
+    handle.close()
+    return fasta_data
+
+# --- 4. MAIN EXECUTION & DISPLAY ---
+if st.sidebar.button("🔍 Fetch DNA Sequences", type="primary"):
+    if not user_email or "@" not in user_email:
+        st.error("Please enter a valid email address in the sidebar for NCBI API access.")
+    elif not search_query.strip():
+        st.warning("Please enter a valid NCBI search query.")
+    else:
+        with st.spinner(f"Searching NCBI GenBank for {selected_disease}..."):
+            try:
+                id_list = search_ncbi(search_query, max_results)
+                if not id_list:
+                    st.warning("No sequences found. Try broadening your query or increasing sequence length limits.")
+                else:
+                    raw_fasta = fetch_fasta(id_list)
+                    records = list(SeqIO.parse(StringIO(raw_fasta), "fasta"))
+                    st.session_state["records"] = records
+                    st.session_state["raw_fasta"] = raw_fasta
+                    st.session_state["disease_name"] = selected_disease
+            except Exception as e:
+                st.error(f"NCBI API Error: {e}")
+
+# --- 5. SEQUENCE ANALYSIS DASHBOARD ---
+if "records" in st.session_state and st.session_state["records"]:
+    records = st.session_state["records"]
+    st.success(f"Loaded **{len(records)}** sequences for **{st.session_state['disease_name']}**")
+
+    # Download all button
+    st.download_button(
+        label="⬇️ Download All Sequences (.FASTA)",
+        data=st.session_state["raw_fasta"],
+        file_name="nepal_disease_sequences.fasta",
+        mime="text/plain"
+    )
+
+    # Dropdown to inspect a specific isolate/record
+    record_labels = [f"{r.id} | {r.description[:80]}..." for r in records]
+    chosen_idx = st.selectbox("Select a Sequence Record to Analyze", range(len(records)), format_func=lambda i: record_labels[i])
+    seq_record = records[chosen_idx]
+    dna_seq = seq_record.seq.upper()
+    seq_len = len(dna_seq)
+
+    # Nucleotide counts & GC%
+    count_a = dna_seq.count("A")
+    count_t = dna_seq.count("T")
+    count_g = dna_seq.count("G")
+    count_c = dna_seq.count("C")
+    gc_content = ((count_g + count_c) / seq_len * 100) if seq_len > 0 else 0
+
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Accession ID", seq_record.id)
+    col2.metric("Sequence Length", f"{seq_len:,} bp")
+    col3.metric("GC Content", f"{gc_content:.2f}%")
+    col4.metric("AT / GC Ratio", f"{(count_a + count_t)/(count_g + count_c):.2f}" if (count_g + count_c) > 0 else "N/A")
+
+    st.subheader("Base Composition")
+    base_df = pd.DataFrame({
+        "Nucleotide": ["Adenine (A)", "Thymine (T)", "Guanine (G)", "Cytosine (C)"],
+        "Count": [count_a, count_t, count_g, count_c]
+    }).set_index("Nucleotide")
+    st.bar_chart(base_df)
+
+    st.subheader("Raw Nucleotide Sequence (First 1,500 bp)")
+    st.code(str(dna_seq[:1500]) + ("..." if seq_len > 1500 else ""), language="text")
+
+    with st.expander("🧬 View Translated Amino Acid Sequence (Frame 1)"):
+        trimmed_len = seq_len - (seq_len % 3)
+        protein_seq = dna_seq[:trimmed_len].translate(to_stop=False)
+        st.code(str(protein_seq[:1000]) + ("..." if len(protein_seq) > 1000 else ""), language="text")
+else:
+    st.info("👈 Choose a prevalent disease in Nepal from the sidebar and click **Fetch DNA Sequences** to begin.")
