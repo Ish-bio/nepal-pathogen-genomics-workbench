@@ -119,4 +119,5 @@ DISEASE_DB = [
         "causes": "Ingestion of water or food contaminated with toxigenic Vibrio cholerae bacteria.",
         "symptoms": "Sudden painless profuse watery diarrhea ('rice-water stools'), effortless vomiting, severe leg cramps.",
         "effects": "Rapid loss of liters of fluid, severe hypovolemic shock, metabolic acidosis, acute renal failure.",
-        "prevention": "Safe treated drinking water, immediate Oral Rehydration Solution (ORS), sanitation hygiene.",
+        "prevention": "Safe treated drinking water, immediate Oral Rehydration Solution (ORS), sanitation hygiene."
+    }
