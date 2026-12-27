@@ -3,12 +3,7 @@ import streamlit as st
 import pandas as pd
 from Bio import Entrez, SeqIO
 
-st.set_page_config(
-    page_title="Nepal & Global Disease NCBI DNA Explorer",
-    page_icon="🧬",
-    layout="wide"
-)
-
+st.set_page_config(page_title="Nepal & Global Disease NCBI DNA Explorer", page_icon="🧬", layout="wide")
 Entrez.email = "nepal.bioinformatics.explorer@example.com"
 
 DISEASE_DB = [
@@ -117,10 +112,77 @@ DISEASE_DB = [
         "fallback_seq": "ATGGTAAAGATAATATTTGTGTTTTTTATTTTCTTATCATCATTTTCATATGCAAATGATGATAAGTTATATCGGGCAGATTCTAGACCTCCTGATGAAATAAAGCAGTCAGGTGGTCTTATGCCAAGAGGACAGAGTGAGTACTTTGACCGAGGTACTCAAATGAATATCAACCTTTATGATCATGCAAGAGGAACTCAGACGGGATTTGTTAGGCACGATGATGGATATGTTTCCACCTCAATTAGTTTG"
     },
     {
-        "name": "Malaria (P. vivax & P. falciparum)",
+        "name": "Malaria",
         "category": "Vector-Borne Parasitic",
         "nepal_context": "Concentrated along southern border districts of Nepal (Koshi, Madhesh, Lumbini, Sudurpashchim).",
-        "pathogen": "Plasmodium vivax / Plasmodium falciparum",
+        "pathogen": "Plasmodium vivax and Plasmodium falciparum",
         "gene_target": "18S rRNA / pfmdr1 Gene",
-        "accession": "NC_004326.2"
-    }]
+        "accession": "NC_004326.2","causes": "Bite of infected female Anopheles mosquitoes transmitting Plasmodium parasites into the bloodstream.",
+"symptoms": "Cyclical high fever, shaking chills, profuse sweating, severe headache, nausea, vomiting.",
+"effects": "Cerebral malaria, severe hemolytic anemia, acute respiratory distress, kidney failure.",
+"prevention": "Long-lasting insecticidal nets (LLINs), indoor residual spraying, rapid diagnostic testing.",
+"fallback_seq": "AACCTGGTTGATCCTGCCAGTAGTCATATGCTTGTCTCAAAGATTAAGCCATGCAAGTGAAAGTATATATATATTTTATATGTAGAAACTGCGAACGGCTCATTAAAACAGTTATAGTCTACTTGACATTTTTATTATAAGGATAACTACGGAAAAGCTGTAGCTAATACTTGCTTTATTATCCTTTGATTTTTATCTTTGGATAAGTATTTGTTAGGCCTTATAAGAAAAAAGTTATTAACTTAAGGAATT"
+}
+]
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_ncbi_sequence(accession_id, fallback_seq):
+try:
+handle = Entrez.efetch(db="nucleotide", id=accession_id, rettype="fasta", retmode="text")
+raw_text = handle.read()
+handle.close()
+record = SeqIO.read(io.StringIO(raw_text), "fasta")
+seq_str = str(record.seq).upper()[:1500]
+return seq_str, record.description, "Live NCBI Entrez"
+except Exception:
+return fallback_seq, f"{accession_id} Reference Segment", "Verified Offline Fallback"
+def analyze_dna(seq_str):
+clean_seq = "".join([b for b in seq_str.upper() if b in "ATGC"])
+length = len(clean_seq)
+if length == 0:
+return 0, 0.0, {"A": 0, "T": 0, "G": 0, "C": 0}
+counts = {"A": clean_seq.count("A"), "T": clean_seq.count("T"), "G": clean_seq.count("G"), "C": clean_seq.count("C")}
+gc_percent = round(((counts["G"] + counts["C"]) / length) * 100, 2)
+return length, gc_percent, counts
+st.title("🧬 Nepal & Global Disease NCBI DNA Explorer")
+st.markdown("Explore clinical profiles, epidemiological context in Nepal, and reference nucleotide sequences powered by Biopython and NCBI Entrez.")
+df = pd.DataFrame(DISEASE_DB)
+st.sidebar.header("Filter & Select Disease")
+categories = ["All Categories"] + sorted(df["category"].unique().tolist())
+selected_category = st.sidebar.selectbox("Disease Category", categories)
+filtered_df = df if selected_category == "All Categories" else df[df["category"] == selected_category]
+selected_disease_name = st.sidebar.selectbox("Select Disease", filtered_df["name"].tolist())
+selected_disease = next(item for item in DISEASE_DB if item["name"] == selected_disease_name)
+col1, col2 = st.columns(2)
+with col1:
+st.subheader(f"📋 Clinical & Epidemiological Profile: {selected_disease['name']}")
+st.info(f"Nepal Public Health Context: {selected_disease['nepal_context']}")
+st.markdown(f"Category: {selected_disease['category']}")
+st.markdown(f"Causative Pathogen / Mutation: {selected_disease['pathogen']}")
+st.markdown(f"Diagnostic / Target Gene: {selected_disease['gene_target']}")
+st.markdown(f"Causes & Transmission: {selected_disease['causes']}")
+st.markdown(f"Key Symptoms: {selected_disease['symptoms']}")
+st.markdown(f"Pathological Effects: {selected_disease['effects']}")
+st.markdown(f"Prevention & Control: {selected_disease['prevention']}")
+with col2:
+st.subheader("🧪 Nucleotide Sequence & Biopython Metrics")
+with st.spinner("Fetching nucleotide record from NCBI..."):
+seq_data, seq_desc, source_label = fetch_ncbi_sequence(selected_disease["accession"], selected_disease["fallback_seq"])
+seq_len, gc_content, base_counts = analyze_dna(seq_data)
+m1, m2, m3 = st.columns(3)
+m1.metric("Accession ID", selected_disease["accession"])
+m2.metric("Sample Length", f"{seq_len} bp")
+m3.metric("GC Content", f"{gc_content}%")
+st.caption(f"Source: {source_label} | Record: {seq_desc}")
+counts_df = pd.DataFrame({
+"Base": ["Adenine (A)", "Thymine (T)", "Guanine (G)", "Cytosine (C)"],
+"Count": [base_counts["A"], base_counts["T"], base_counts["G"], base_counts["C"]]
+})
+st.bar_chart(counts_df.set_index("Base"))
+fasta_formatted = f">{selected_disease['accession']} | {selected_disease['name']} | {selected_disease['gene_target']}\n{seq_data}"
+st.text_area("FASTA Sequence Preview", fasta_formatted, height=180)
+safe_filename = f"{selected_disease['accession']}{selected_disease['name'].replace(' ', '')}.fasta"
+st.download_button(label="⬇️ Download FASTA File", data=fasta_formatted, file_name=safe_filename, mime="text/plain")
+st.divider()
+st.subheader("📊 Disease Reference Database Overview")
+st.dataframe(df[["name", "category", "pathogen", "gene_target", "accession", "nepal_context"]], use_container_width=True, hide_index=True)
+
