@@ -1,22 +1,21 @@
-import streamlit as st
-import pandas as pd
-from Bio import Entrez, SeqIO
 import io
+import pandas as pd
+import streamlit as st
+from Bio import Entrez, SeqIO
 
 # --- PAGE CONFIGURATION ---
 st.set_page_config(
     page_title="Universal & Nepal Disease DNA Explorer",
     page_icon="🧬",
-    layout="wide"
+    layout="wide",
 )
 
 # --- NCBI ENTREZ SETUP ---
 Entrez.email = "disease.dna.explorer@example.com"
 
 # --- DISEASE DATABASE (105 Global & Nepal Prevalent Diseases) ---
-# Format: (Name, Category, Region, Pathogen/Gene, Cause, Symptoms, Effects)
 RAW_DISEASES = [
-    # --- NEPAL HIGH-PRIORITY & VECTOR-BORNE ---
+    # NEPAL HIGH-PRIORITY & VECTOR-BORNE
     ("Dengue Fever", "Viral / Vector-borne", "Nepal & Global", "DENV NS1 / Polyprotein", "Dengue virus transmitted by Aedes aegypti mosquitoes.", "High fever, severe headache, pain behind eyes, joint/muscle pain, rash.", "Plasma leakage, severe bleeding, dengue shock syndrome."),
     ("Japanese Encephalitis", "Viral / Vector-borne", "Nepal (Terai) & Asia", "JEV Envelope (E) gene", "Flavivirus transmitted by Culex tritaeniorhynchus mosquitoes.", "Sudden fever, headache, neck stiffness, disorientation, seizures.", "Permanent neurological damage, coma, high fatality in severe cases."),
     ("Kala-azar (Visceral Leishmaniasis)", "Parasitic / Vector-borne", "Nepal (Terai) & Global", "Leishmania donovani kinetoplast DNA", "Protozoan parasite transmitted by infected female sandflies.", "Irregular fever, weight loss, enlarged spleen and liver, anemia.", "Immune suppression, fatal organ failure if untreated."),
@@ -33,7 +32,7 @@ RAW_DISEASES = [
     ("Lyme Disease", "Bacterial / Vector-borne", "North America & Europe", "Borrelia burgdorferi OspA", "Spirochete bacterium transmitted by Ixodes ticks.", "Bull's-eye rash (erythema migrans), fever, fatigue.", "Chronic joint inflammation, facial palsy, heart block."),
     ("Plague", "Bacterial / Vector-borne", "Global (Foci)", "Yersinia pestis pla gene", "Bacterium transmitted by fleas from rodents.", "Swollen painful lymph nodes (buboes), fever, chills.", "Septicemia, tissue necrosis, pneumonic spread."),
 
-    # --- WATERBORNE, ENTERIC & NEPAL MONSOON DISEASES ---
+    # WATERBORNE, ENTERIC & NEPAL MONSOON DISEASES
     ("Typhoid Fever", "Bacterial / Waterborne", "Nepal & Global", "Salmonella typhi viaB / fliC", "Ingestion of food/water contaminated with Salmonella enterica Typhi.", "Prolonged high fever, weakness, stomach pain, headache, constipation/diarrhea.", "Intestinal perforation, internal hemorrhage, sepsis."),
     ("Paratyphoid Fever", "Bacterial / Waterborne", "Nepal & Asia", "Salmonella paratyphi A spaO", "Salmonella enterica serovars Paratyphi A, B, or C.", "Sustained fever, malaise, rose spots on chest, abdominal discomfort.", "Bacteremia, intestinal complications."),
     ("Cholera", "Bacterial / Waterborne", "Nepal & Global", "Vibrio cholerae ctxA (cholera toxin)", "Ingestion of water/food contaminated with Vibrio cholerae.", "Profuse watery diarrhea ('rice-water stools'), vomiting, leg cramps.", "Rapid severe dehydration, hypovolemic shock, death within hours."),
@@ -48,11 +47,10 @@ RAW_DISEASES = [
     ("Ascariasis (Roundworm)", "Parasitic / Soil-transmitted", "Nepal & Global", "Ascaris lumbricoides ITS1", "Ingestion of worm eggs from soil-contaminated food.", "Abdominal discomfort, visible worms in stool, cough.", "Intestinal blockage, malnutrition in children."),
     ("Hookworm Infection", "Parasitic / Soil-transmitted", "Nepal & Tropical", "Ancylostoma duodenale / Necator americanus COI", "Larvae penetrating skin from contaminated soil.", "Itchy rash at entry, abdominal pain, fatigue.", "Severe iron-deficiency anemia, protein loss."),
 
-    # --- RESPIRATORY & AIRBORNE DISEASES ---
+    # RESPIRATORY & AIRBORNE DISEASES
     ("Tuberculosis (TB)", "Bacterial / Airborne", "Nepal & Global", "Mycobacterium tuberculosis rpoB / IS6110", "Airborne droplets containing Mycobacterium tuberculosis.", "Persistent cough (>2 weeks), coughing blood, night sweats, weight loss.", "Lung cavitation, extrapulmonary TB (spine, brain), drug resistance."),
     ("COVID-19 (SARS-CoV-2)", "Viral / Airborne", "Nepal & Global", "SARS-CoV-2 Spike (S) / RdRp", "Respiratory droplets and aerosols from infected individuals.", "Fever, dry cough, fatigue, loss of taste/smell, sore throat.", "Pneumonia, acute respiratory distress syndrome (ARDS), long COVID."),
     ("Influenza A (H1N1 / H3N2)", "Viral / Airborne", "Nepal & Global", "Influenza A Hemagglutinin (HA)", "Airborne droplets from coughing or sneezing.", "Sudden fever, body aches, cough, sore throat, runny nose.", "Viral pneumonia, secondary bacterial infections."),
     ("Influenza B", "Viral / Airborne", "Global", "Influenza B Neuraminidase (NA)", "Respiratory droplets from infected humans.", "Fever, chills, muscle aches, fatigue, cough.", "Respiratory complications in elderly and children."),
     ("Avian Influenza (H5N1)", "Viral / Zoonotic", "Global", "H5N1 HA cleavage site", "Direct contact with infected poultry or contaminated environments.", "High fever, cough, shortness of breath, conjunctivitis.", "Severe pneumonia, multi-organ dysfunction, high fatality."),
     ("Measles", "Viral / Airborne", "Nepal & Global", "Measles virus N (nucleoprotein) gene", "Highly contagious airborne morbillivirus.", "High fever, cough, runny nose, red eyes, Koplik spots, full-body rash.", "Pneumonia, encephalitis, subacute sclerosing panencephalitis."),
-]
