@@ -17,7 +17,7 @@ Entrez.email = "nepal.bioinformatics.explorer@example.com"
 # ---------------------------------------------------------
 # 2. NEPAL-PRIORITIZED & UNIVERSAL DISEASE DATABASE
 # ---------------------------------------------------------
-DISEASE_DB = [
+DISEASE_DB = []
     {
         "name": "Dengue Fever",
         "category": "Vector-Borne Viral",
