@@ -68,10 +68,26 @@ else:
 "Rotavirus Diarrhea (Rotavirus A)": "NC_011502.2",
 "Falciparum Malaria (Plasmodium falciparum)": "NC_036769.1",
 "Dengue Fever Type 1 (DENV-1)": "NC_001477.1",
-"Dengue Fever Type 3 (DENV-3)": "NC_001475.2",
-
-
-    }
+"Dengue Fever Type 3 (DENV-3)": "NC_001475.2","Dengue Fever Type 4 (DENV-4)": "NC_002640.1",
+"Influenza A / Seasonal Flu (H1N1)": "NC_026433.1",
+"COVID-19 (SARS-CoV-2)": "NC_045512.2",
+"Hepatitis C (HCV)": "NC_004102.1",
+"Measles (Measles morbillivirus)": "NC_001498.1",
+"Mumps (Mumps orthorubulavirus)": "NC_002200.1",
+"Rubella / German Measles (Rubella virus)": "NC_001545.2",
+"Enterovirus / Hand, Foot, and Mouth Disease (EV-A71)": "NC_001765.1",
+"Shigellosis / Bacillary Dysentery (Shigella flexneri)": "NC_004337.2",
+"Melioidosis (Burkholderia pseudomallei)": "NC_006350.1","Ascariasis / Roundworm (Ascaris lumbricoides)": "NC_016198.1",
+"Hookworm Infection (Ancylostoma duodenale)": "NC_003415.1",
+"Lymphatic Filariasis / Elephantiasis (Wuchereria bancrofti)": "NC_016186.1",
+"Giardiasis / Waterborne Diarrhea (Giardia lamblia)": "NC_001622.1",
+"Amoebic Dysentery (Entamoeba histolytica)": "NC_001427.1",
+"Neurocysticercosis / Pork Tapeworm (Taenia solium)": "NC_004022.1",
+"Scabies / Skin Mite (Sarcoptes scabiei)": "NC_031334.1",
+"Leprosy / Hansen's Disease (Mycobacterium leprae)": "NC_002677.1",
+"Pneumonia / Respiratory Infection (Streptococcus pneumoniae)": "NC_003028.3",
+"Whooping Cough / Pertussis (Bordetella pertussis)": "NC_002929.2",
+ }
     pick = st.selectbox("Select Rural Health Priority Pathogen:", list(quick_db.keys()))
     st.info(quick_db[pick])
     st.write("Switch to **Live Global Disease / Gene Search** above and type the organism and gene name shown in parentheses to pull its live DNA!")
