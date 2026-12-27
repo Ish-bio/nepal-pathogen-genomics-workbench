@@ -1,56 +1,122 @@
-import io
-import pandas as pd
 import streamlit as st
+import pandas as pd
 from Bio import Entrez, SeqIO
+import io
 
-# --- PAGE CONFIGURATION ---
+# ---------------------------------------------------------
+# 1. PAGE CONFIGURATION & NCBI SETUP
+# ---------------------------------------------------------
 st.set_page_config(
-    page_title="Universal & Nepal Disease DNA Explorer",
+    page_title="Nepal & Global Disease NCBI DNA Explorer",
     page_icon="🧬",
-    layout="wide",
+    layout="wide"
 )
 
-# --- NCBI ENTREZ SETUP ---
-Entrez.email = "disease.dna.explorer@example.com"
+Entrez.email = "nepal.bioinformatics.explorer@example.com"
 
-# --- DISEASE DATABASE (105 Global & Nepal Prevalent Diseases) ---
-RAW_DISEASES = [
-    # NEPAL HIGH-PRIORITY & VECTOR-BORNE
-    ("Dengue Fever", "Viral / Vector-borne", "Nepal & Global", "DENV NS1 / Polyprotein", "Dengue virus transmitted by Aedes aegypti mosquitoes.", "High fever, severe headache, pain behind eyes, joint/muscle pain, rash.", "Plasma leakage, severe bleeding, dengue shock syndrome."),
-    ("Japanese Encephalitis", "Viral / Vector-borne", "Nepal (Terai) & Asia", "JEV Envelope (E) gene", "Flavivirus transmitted by Culex tritaeniorhynchus mosquitoes.", "Sudden fever, headache, neck stiffness, disorientation, seizures.", "Permanent neurological damage, coma, high fatality in severe cases."),
-    ("Kala-azar (Visceral Leishmaniasis)", "Parasitic / Vector-borne", "Nepal (Terai) & Global", "Leishmania donovani kinetoplast DNA", "Protozoan parasite transmitted by infected female sandflies.", "Irregular fever, weight loss, enlarged spleen and liver, anemia.", "Immune suppression, fatal organ failure if untreated."),
-    ("Scrub Typhus", "Bacterial / Vector-borne", "Nepal & Asia-Pacific", "Orientia tsutsugamushi 56-kDa gene", "Bacterium transmitted by bites of infected larval mites (chiggers).", "Fever, chills, headache, dark scab (eschar) at bite site, rash.", "Acute respiratory distress, encephalitis, multi-organ failure."),
-    ("Malaria (Plasmodium falciparum)", "Parasitic / Vector-borne", "Nepal & Global", "PfHRP2 / 18S rRNA", "Parasite transmitted by female Anopheles mosquitoes.", "Cyclical high fever, shaking chills, profuse sweating, nausea.", "Cerebral malaria, severe anemia, kidney failure."),
-    ("Malaria (Plasmodium vivax)", "Parasitic / Vector-borne", "Nepal & Global", "PvMSP1 / 18S rRNA", "Relapsing malaria parasite transmitted by Anopheles mosquitoes.", "Periodic fever, chills, fatigue, splenomegaly.", "Dormant liver hypnozoites causing recurrent relapses."),
-    ("Lymphatic Filariasis", "Parasitic / Vector-borne", "Nepal & Tropical", "Wuchereria bancrofti Ssp I repeat", "Microscopic thread-like worms transmitted by mosquitoes.", "Often asymptomatic initially; fever, swollen lymph nodes.", "Elephantiasis (severe limb/genital swelling), permanent disability."),
-    ("Chikungunya", "Viral / Vector-borne", "Nepal & Global", "CHIKV E1 envelope gene", "Alphavirus spread by Aedes mosquitoes.", "Abrupt fever, debilitating joint pain, muscle pain, headache.", "Chronic arthritis lasting months to years."),
-    ("Zika Virus Disease", "Viral / Vector-borne", "Global", "ZIKV NS5 gene", "Flavivirus transmitted primarily by Aedes mosquitoes.", "Mild fever, rash, conjunctivitis, joint pain.", "Microcephaly in newborns, Guillain-Barre syndrome."),
-    ("Yellow Fever", "Viral / Vector-borne", "Tropical Regions", "YFV 5' UTR / NS5", "Flavivirus spread by Aedes and Haemagogus mosquitoes.", "Fever, chills, severe back pain, nausea.", "Jaundice, liver/kidney failure, internal bleeding."),
-    ("West Nile Virus", "Viral / Vector-borne", "Global", "WNV Envelope gene", "Flavivirus transmitted by Culex mosquitoes.", "Fever, headache, body aches, skin rash.", "Encephalitis, meningitis, muscle weakness."),
-    ("Chagas Disease", "Parasitic / Vector-borne", "Americas", "Trypanosoma cruzi kDNA", "Parasite transmitted by triatomine (kissing) bugs.", "Fever, fatigue, swelling near bite (Romana's sign).", "Chronic heart failure, enlarged esophagus or colon."),
-    ("Sleeping Sickness (African Trypanosomiasis)", "Parasitic / Vector-borne", "Sub-Saharan Africa", "Trypanosoma brucei VSG gene", "Protozoan transmitted by tsetse flies.", "Fever, headaches, joint pains, itching.", "Disrupted sleep cycle, confusion, fatal neurological decline."),
-    ("Lyme Disease", "Bacterial / Vector-borne", "North America & Europe", "Borrelia burgdorferi OspA", "Spirochete bacterium transmitted by Ixodes ticks.", "Bull's-eye rash (erythema migrans), fever, fatigue.", "Chronic joint inflammation, facial palsy, heart block."),
-    ("Plague", "Bacterial / Vector-borne", "Global (Foci)", "Yersinia pestis pla gene", "Bacterium transmitted by fleas from rodents.", "Swollen painful lymph nodes (buboes), fever, chills.", "Septicemia, tissue necrosis, pneumonic spread."),
-
-    # WATERBORNE, ENTERIC & NEPAL MONSOON DISEASES
-    ("Typhoid Fever", "Bacterial / Waterborne", "Nepal & Global", "Salmonella typhi viaB / fliC", "Ingestion of food/water contaminated with Salmonella enterica Typhi.", "Prolonged high fever, weakness, stomach pain, headache, constipation/diarrhea.", "Intestinal perforation, internal hemorrhage, sepsis."),
-    ("Paratyphoid Fever", "Bacterial / Waterborne", "Nepal & Asia", "Salmonella paratyphi A spaO", "Salmonella enterica serovars Paratyphi A, B, or C.", "Sustained fever, malaise, rose spots on chest, abdominal discomfort.", "Bacteremia, intestinal complications."),
-    ("Cholera", "Bacterial / Waterborne", "Nepal & Global", "Vibrio cholerae ctxA (cholera toxin)", "Ingestion of water/food contaminated with Vibrio cholerae.", "Profuse watery diarrhea ('rice-water stools'), vomiting, leg cramps.", "Rapid severe dehydration, hypovolemic shock, death within hours."),
-    ("Hepatitis A", "Viral / Waterborne", "Nepal & Global", "HAV VP1/2A junction", "Fecal-oral transmission via contaminated water or food.", "Jaundice, dark urine, fatigue, nausea, abdominal pain.", "Acute liver inflammation; rarely acute liver failure."),
-    ("Hepatitis E", "Viral / Waterborne", "Nepal & South Asia", "HEV ORF2 capsid gene", "Waterborne virus common during monsoon flooding in Nepal.", "Jaundice, anorexia, enlarged tender liver, nausea.", "High mortality risk in pregnant women due to fulminant hepatitis."),
-    ("Amoebiasis (Amoebic Dysentery)", "Parasitic / Waterborne", "Nepal & Global", "Entamoeba histolytica 18S rRNA", "Ingestion of protozoan cysts in contaminated water/food.", "Bloody diarrhea, abdominal cramping, fever.", "Amoebic liver abscess, intestinal perforation."),
-    ("Giardiasis", "Parasitic / Waterborne", "Nepal & Global", "Giardia lamblia beta-giardin", "Ingestion of Giardia cysts from untreated water.", "Greasy diarrhea, gas, abdominal cramps, bloating.", "Malabsorption, weight loss, chronic fatigue."),
-    ("Shigellosis (Bacillary Dysentery)", "Bacterial / Waterborne", "Nepal & Global", "Shigella dysenteriae ipaH gene", "Direct fecal-oral contact or contaminated food/water.", "Bloody mucoid diarrhea, high fever, painful stomach cramps.", "Hemolytic uremic syndrome, severe dehydration."),
-    ("Rotavirus Gastroenteritis", "Viral / Enteric", "Nepal & Global", "Rotavirus VP7 / VP4 genes", "Highly contagious fecal-oral virus affecting infants/children.", "Severe watery diarrhea, vomiting, fever.", "Life-threatening dehydration in infants."),
-    ("Norovirus Infection", "Viral / Enteric", "Global", "Norovirus RdRp / VP1", "Contaminated food, water, or surfaces.", "Projectile vomiting, watery diarrhea, stomach cramps.", "Acute dehydration, rapid institutional outbreaks."),
-    ("Leptospirosis", "Bacterial / Waterborne", "Nepal (Monsoon) & Tropical", "Leptospira interrogans lipL32", "Contact with water/soil contaminated with infected animal urine.", "High fever, red eyes, calf muscle pain, headache.", "Weil's disease (kidney damage, liver failure, meningitis)."),
-    ("Ascariasis (Roundworm)", "Parasitic / Soil-transmitted", "Nepal & Global", "Ascaris lumbricoides ITS1", "Ingestion of worm eggs from soil-contaminated food.", "Abdominal discomfort, visible worms in stool, cough.", "Intestinal blockage, malnutrition in children."),
-    ("Hookworm Infection", "Parasitic / Soil-transmitted", "Nepal & Tropical", "Ancylostoma duodenale / Necator americanus COI", "Larvae penetrating skin from contaminated soil.", "Itchy rash at entry, abdominal pain, fatigue.", "Severe iron-deficiency anemia, protein loss."),
-
-    # RESPIRATORY & AIRBORNE DISEASES
-    ("Tuberculosis (TB)", "Bacterial / Airborne", "Nepal & Global", "Mycobacterium tuberculosis rpoB / IS6110", "Airborne droplets containing Mycobacterium tuberculosis.", "Persistent cough (>2 weeks), coughing blood, night sweats, weight loss.", "Lung cavitation, extrapulmonary TB (spine, brain), drug resistance."),
-    ("COVID-19 (SARS-CoV-2)", "Viral / Airborne", "Nepal & Global", "SARS-CoV-2 Spike (S) / RdRp", "Respiratory droplets and aerosols from infected individuals.", "Fever, dry cough, fatigue, loss of taste/smell, sore throat.", "Pneumonia, acute respiratory distress syndrome (ARDS), long COVID."),
-    ("Influenza A (H1N1 / H3N2)", "Viral / Airborne", "Nepal & Global", "Influenza A Hemagglutinin (HA)", "Airborne droplets from coughing or sneezing.", "Sudden fever, body aches, cough, sore throat, runny nose.", "Viral pneumonia, secondary bacterial infections."),
-    ("Influenza B", "Viral / Airborne", "Global", "Influenza B Neuraminidase (NA)", "Respiratory droplets from infected humans.", "Fever, chills, muscle aches, fatigue, cough.", "Respiratory complications in elderly and children."),
-    ("Avian Influenza (H5N1)", "Viral / Zoonotic", "Global", "H5N1 HA cleavage site", "Direct contact with infected poultry or contaminated environments.", "High fever, cough, shortness of breath, conjunctivitis.", "Severe pneumonia, multi-organ dysfunction, high fatality."),
-    ("Measles", "Viral / Airborne", "Nepal & Global", "Measles virus N (nucleoprotein) gene", "Highly contagious airborne morbillivirus.", "High fever, cough, runny nose, red eyes, Koplik spots, full-body rash.", "Pneumonia, encephalitis, subacute sclerosing panencephalitis."),
+# ---------------------------------------------------------
+# 2. NEPAL-PRIORITIZED & UNIVERSAL DISEASE DATABASE
+# ---------------------------------------------------------
+DISEASE_DB = [
+    {
+        "name": "Dengue Fever",
+        "category": "Vector-Borne Viral",
+        "nepal_context": "High burden in Koshi Province (Sunsari, Morang, Jhapa), Terai, and Kathmandu Valley during monsoon/post-monsoon.",
+        "pathogen": "Dengue Virus (DENV-1, DENV-2, DENV-3)",
+        "gene_target": "NS1 Glycoprotein / Polyprotein",
+        "accession": "NC_001477.1",
+        "causes": "Bite of infected female Aedes aegypti and Aedes albopictus mosquitoes breeding in clean stagnant water.",
+        "symptoms": "Sudden high fever, severe frontal headache, retro-orbital (behind eyes) pain, severe joint/muscle pain, skin rash.",
+        "effects": "Dengue Hemorrhagic Fever, plasma leakage, thrombocytopenia (low platelets), dengue shock syndrome.",
+        "prevention": "Weekly water container cleaning, mosquito nets, repellents, full-sleeve clothing.",
+        "fallback_seq": "ATGGATAGTGGTTGCGTTGTGAGCTGGAAAAACAAAGAACTGAAATGTGGCAGTGGGATTTTCATCACAGACAACGTGCACACATGGACAGAACAATACAAGTTCCAACCAGAATCCCCTTCAAAACTAGCTTCAGCTATCCAGAAAGCCCATGAAGAGGACATTTGTGGAATCCGCTCAGTAACAAGACTGGAGAATCTGATGTGGAAACAAATAACACCAGAATTGAATCACATTCTATCAGAAAATGAG"
+    },
+    {
+        "name": "Sickle Cell Anemia (Tharu Belt Focus)",
+        "category": "Genetic / Hereditary",
+        "nepal_context": "Endemic hereditary hemoglobinopathy in Western Terai Nepal (Dang, Banke, Bardiya, Kailali, Kanchanpur), primarily affecting the Tharu population.",
+        "pathogen": "Inherited HBB Gene Point Mutation (rs334, GAG->GTG)",
+        "gene_target": "HBB (Hemoglobin Subunit Beta)",
+        "accession": "NM_000518.5",
+        "causes": "Autosomal recessive single-nucleotide substitution replacing glutamic acid with valine at codon 6 of beta-globin.",
+        "symptoms": "Vaso-occlusive pain crises, chronic hemolytic anemia, dactylitis (hand-foot swelling), jaundice, fatigue.",
+        "effects": "Organ ischemia, splenic sequestration, stroke risk, acute chest syndrome, susceptibility to infections.",
+        "prevention": "Pre-marital genetic carrier screening, newborn screening programs in Terai hospitals, hydroxyurea therapy.",
+        "fallback_seq": "ATGGTGCACCTGACTCCTGTGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACGTGGATGAAGTTGGTGGTGAGGCCCTGGGCAGGCTGCTGGTGGTCTACCCTTGGACCCAGAGGTTCTTTGAGTCCTTTGGGGATCTGTCCACTCCTGATGCTGTTATGGGCAACCCTAAGGTGAAGGCTCATGGCAAGAAAGTGCTCGGTGCCTTTAGTGATGGCCTGGCTCACCTGGACAACCTCAAGGGC"
+    },
+    {
+        "name": "Japanese Encephalitis (JE)",
+        "category": "Vector-Borne Viral",
+        "nepal_context": "Endemic across Nepal's Terai districts (including Sunsari and Morang) and inner valleys; linked to paddy fields and pig farming.",
+        "pathogen": "Japanese Encephalitis Virus (Flavivirus)",
+        "gene_target": "Envelope (E) Protein Gene",
+        "accession": "NC_001437.1",
+        "causes": "Transmitted by Culex tritaeniorhynchus mosquitoes amplifying in wading birds and pigs.",
+        "symptoms": "Rapid onset high fever, severe headache, neck stiffness, disorientation, tremors, convulsions.",
+        "effects": "Acute viral encephalitis, permanent motor/cognitive deficits, coma, 20-30% fatality in severe cases.",
+        "prevention": "Routine childhood JE immunization in Nepal, bed nets, mosquito control near agricultural fields.",
+        "fallback_seq": "ATGAAGTTGTCGAATTTCCAGGGGAAGCTTTTGATGACCATCAACAACACGGACATTGCAGACGTTATCGTGATTCCCACCTCAAAAGGAGAGAACAGATGCTGGGTCCGGGCAATCGACGTCGGCTACATGTGTGAGGACACTATCACGTACGAATGTCCTAAGCTTACCATGGGCAATGATCCAGAGGATGTGGATTGCTGGTGTGACAACCAAGAAGTCTACGTCCAATATGGACGGTGCACGCGGACC"
+    },
+    {
+        "name": "Kala-azar (Visceral Leishmaniasis)",
+        "category": "Vector-Borne Parasitic",
+        "nepal_context": "Historically concentrated in Eastern and Central Terai districts of Nepal (Koshi and Madhesh Provinces); targeted for elimination.",
+        "pathogen": "Leishmania donovani",
+        "gene_target": "GP63 Surface Protease / kDNA",
+        "accession": "XM_003858662.1",
+        "causes": "Bite of infected female Phlebotomus argentipes sandflies active at night in rural mud-plastered homes.",
+        "symptoms": "Prolonged irregular fever (>2 weeks), progressive weight loss, massive splenomegaly, hepatomegaly, anemia.",
+        "effects": "Pancytopenia, secondary bacterial infections, post-kala-azar dermal leishmaniasis (PKDL), fatal if untreated.",
+        "prevention": "Indoor residual spraying (IRS), fine-mesh bed nets, sealing cracks in mud walls, single-dose liposomal amphotericin B.",
+        "fallback_seq": "ATGTCCGTCGACAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGC"
+    },
+    {
+        "name": "Scrub Typhus",
+        "category": "Bacterial Vector-Borne",
+        "nepal_context": "Major cause of acute undifferentiated febrile illness across Nepal's Terai and mid-hills, especially post-2015 earthquake.",
+        "pathogen": "Orientia tsutsugamushi",
+        "gene_target": "56-kDa Type-Specific Antigen Gene",
+        "accession": "M33004.1",
+        "causes": "Bite of infected larval trombiculid mites (chiggers) found in agricultural fields, bushes, and rodent habitats.",
+        "symptoms": "High fever, chills, severe headache, myalgia, characteristic black necrotic eschar at bite site, lymphadenopathy.",
+        "effects": "Interstitial pneumonia, meningoencephalitis, acute kidney injury, septic shock if doxycycline is delayed.",
+        "prevention": "Avoid sitting directly on grass/scrub, wear protective boots/clothing during farming, rodent control.",
+        "fallback_seq": "ATGAAAAAAATTATGTTAATTGCTAGTGCAATGTCAGCATTAAGTTTACCATTTAGTGCAATAGCAATAGAATTAGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGTATTGGTGATGAAGGTGGT"
+    },
+    {
+        "name": "Typhoid & Paratyphoid Fever",
+        "category": "Bacterial Waterborne",
+        "nepal_context": "One of Nepal's leading causes of febrile hospitalizations due to seasonal monsoon water contamination; rising XDR/MDR strains.",
+        "pathogen": "Salmonella enterica serovar Typhi",
+        "gene_target": "fliC Flagellin / viaB Locus",
+        "accession": "NC_003198.1",
+        "causes": "Fecal-oral ingestion of contaminated drinking water, street food, or raw vegetables washed in unsafe water.",
+        "symptoms": "Step-ladder rising high fever, abdominal pain, headache, coated tongue, constipation or diarrhea.",
+        "effects": "Ileal perforation, gastrointestinal hemorrhage, typhoid encephalopathy, bacteremia.",
+        "prevention": "Typhoid Conjugate Vaccine (TCV) in Nepal's national schedule, boiling/chlorinating water, handwashing.",
+        "fallback_seq": "ATGGCACAAGTCATTAATACAAACAGCCTGTCGCTGTTGACCCAGAATAACCTGAACAAATCCCAGTCCGCTCTGGGCACCGCTATCGAGCGTCTGTCTTCCGGTCTGCGTATCAACAGCGCGAAAGACGATGCGGCAGGTCAGGCGATTGCTAACCGTTTTACCGCGAACATCAAAGGTCTGACTCAGGCTTCCCGTAACGCTAACGACGGTATCTCCATTGCGCAGACCACTGAAGGCGCGCTGAACGAA"
+    },
+    {
+        "name": "Tuberculosis (MDR & Drug-Sensitive TB)",
+        "category": "Bacterial Respiratory",
+        "nepal_context": "Top public health priority across urban centers (Kathmandu, Biratnagar, Dharan) and hills; monitored via Nepal National TB Program.",
+        "pathogen": "Mycobacterium tuberculosis",
+        "gene_target": "rpoB (Rifampicin Resistance Determining Region)",
+        "accession": "NC_000962.3",
+        "causes": "Airborne droplet nuclei inhaled when individuals with active pulmonary TB cough or sneeze.",
+        "symptoms": "Chronic cough (>2-3 weeks), hemoptysis (blood in sputum), evening rise in temperature, drenching night sweats, weight loss.",
+        "effects": "Pulmonary cavitation, pleural effusion, miliary TB, tuberculous meningitis, spinal TB (Pott's disease).",
+        "prevention": "BCG vaccine at birth, GeneXpert molecular screening, complete DOTS therapy adherence.",
+        "fallback_seq": "ATGGCTGACGTCCCGCCGGTCGTCGACGTCGTCGACGTCGGCGAGCTGATCGAGGCCGGCCGCGTCGCCGTCGCCGACGACGTCGTCGTCGTCGACGTCGACGTCGGCGAGCTGATCGAGGCCGGCCGCGTCGCCGTCGCCGACGACGTCGTCGTCGTCGACGTCGACGTCGGCGAGCTGATCGAGGCCGGCCGCGTCGCCGTCGCCGACGACGTCGTCGTCGTCGACGTCGACGTCGGCGAGCTGATCGAG"
+    },
+    {
+        "name": "Cholera (Acute Watery Diarrhea)",
+        "category": "Bacterial Waterborne",
+        "nepal_context": "Sporadic seasonal outbreaks in Kathmandu Valley, Terai flood zones, and districts with disrupted sanitation.",
+        "pathogen": "Vibrio cholerae O1 / O139",
+        "gene_target": "ctxA (Cholera Toxin Subunit A)",
+        "accession": "NC_002505.1",
+        "causes": "Ingestion of water or food contaminated with toxigenic Vibrio cholerae bacteria.",
+        "symptoms": "Sudden painless profuse watery diarrhea ('rice-water stools'), effortless vomiting, severe leg cramps.",
+        "effects": "Rapid loss of liters of fluid, severe hypovolemic shock, metabolic acidosis, acute renal failure.",
+        "prevention": "Safe treated drinking water, immediate Oral Rehydration Solution (ORS), sanitation hygiene.",
