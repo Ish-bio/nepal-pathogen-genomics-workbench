@@ -59,6 +59,24 @@ else:
         "Tuberculosis (Mycobacterium tuberculosis - rpoB)": "Airborne bacterial infection; mutations in rpoB cause rifampicin drug resistance.",
         "Malaria (Plasmodium falciparum - kelch13)": "Mosquito-borne parasite; kelch13 mutations serve as key markers for artemisinin resistance.",
         "Dengue (DENV-2 - Envelope E)": "Aedes mosquito-borne virus; Envelope protein mediates host cell binding and entry."
+        "Dengue Fever (DENV-2)": "NC_001474.2",
+"Hepatitis E (HEV)": "NC_001434.1",
+"Malaria (Plasmodium vivax)": "NC_007243.1",
+"Japanese Encephalitis (JEV)": "KU323483.1",
+"Tuberculosis (Mycobacterium tuberculosis)": "NC_000962.3",
+"Typhoid Fever (Salmonella Typhi)": "NC_003198.1",
+"Cholera (Vibrio cholerae)": "NC_002505.1",
+"Scrub Typhus (Orientia tsutsugamushi)": "NC_009488.1",
+"Kala-azar / Visceral Leishmaniasis (Leishmania donovani)": "NC_018228.1",
+"Chikungunya (CHIKV)": "NC_004162.2",
+"Rabies (Lyssavirus rabies)": "NC_001542.1",
+"Leptospirosis (Leptospira interrogans)": "NC_005823.1",
+"Hepatitis A (HAV)": "AB279735.1",
+"Hepatitis B (HBV)": "NC_003977.2",
+"Rotavirus Diarrhea (Rotavirus A)": "NC_011502.2",
+"Falciparum Malaria (Plasmodium falciparum)": "NC_036769.1",
+"Dengue Fever Type 1 (DENV-1)": "NC_001477.1",
+"Dengue Fever Type 3 (DENV-3)": "NC_001475.2",
     }
     pick = st.selectbox("Select Rural Health Priority Pathogen:", list(quick_db.keys()))
     st.info(quick_db[pick])
