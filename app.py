@@ -122,4 +122,5 @@ DISEASE_DB = [
         "nepal_context": "Concentrated along southern border districts of Nepal (Koshi, Madhesh, Lumbini, Sudurpashchim).",
         "pathogen": "Plasmodium vivax / Plasmodium falciparum",
         "gene_target": "18S rRNA / pfmdr1 Gene",
-        "accession": "NC_004326.2",
+        "accession": "NC_004326.2"
+    }
