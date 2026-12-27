@@ -58,7 +58,19 @@ else:
         "Typhoid (Salmonella Typhi - invA)": "Endemic enteric fever; invA enables bacterial invasion of human intestinal epithelial cells.",
         "Tuberculosis (Mycobacterium tuberculosis - rpoB)": "Airborne bacterial infection; mutations in rpoB cause rifampicin drug resistance.",
         "Malaria (Plasmodium falciparum - kelch13)": "Mosquito-borne parasite; kelch13 mutations serve as key markers for artemisinin resistance.",
-        "Dengue (DENV-2 - Envelope E)": "Aedes mosquito-borne virus; Envelope protein mediates host cell binding and entry."
+        "Dengue (DENV-2 - Envelope E)": "Aedes mosquito-borne virus; Envelope protein mediates host cell binding and entry.",
+        "Kala-azar / Visceral Leishmaniasis (Leishmania donovani)": "NC_018228.1",
+        "Chikungunya (CHIKV)": "NC_004162.2",
+"Rabies (Lyssavirus rabies)": "NC_001542.1",
+"Leptospirosis (Leptospira interrogans)": "NC_005823.1",
+"Hepatitis A (HAV)": "AB279735.1",
+"Hepatitis B (HBV)": "NC_003977.2",
+"Rotavirus Diarrhea (Rotavirus A)": "NC_011502.2",
+"Falciparum Malaria (Plasmodium falciparum)": "NC_036769.1",
+"Dengue Fever Type 1 (DENV-1)": "NC_001477.1",
+"Dengue Fever Type 3 (DENV-3)": "NC_001475.2",
+
+
     }
     pick = st.selectbox("Select Rural Health Priority Pathogen:", list(quick_db.keys()))
     st.info(quick_db[pick])
