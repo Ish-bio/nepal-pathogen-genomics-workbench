@@ -59,7 +59,6 @@ else:
         "Tuberculosis (Mycobacterium tuberculosis - rpoB)": "Airborne bacterial infection; mutations in rpoB cause rifampicin drug resistance.",
         "Malaria (Plasmodium falciparum - kelch13)": "Mosquito-borne parasite; kelch13 mutations serve as key markers for artemisinin resistance.",
         "Dengue (DENV-2 - Envelope E)": "Aedes mosquito-borne virus; Envelope protein mediates host cell binding and entry."
-        "Dengue Fever (DENV-2)": "NC_001474.2",
         "Hepatitis E (HEV)": "NC_001434.1",
         "Japanese Encephalitis (JEV)": "KU323483.1",
         "Scrub Typhus (Orientia tsutsugamushi)": "NC_009488.1",
